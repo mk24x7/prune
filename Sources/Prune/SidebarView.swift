@@ -63,7 +63,7 @@ struct SidebarView: View {
     }
 }
 
-/// Folder picker, hidden-folder toggle and minimum age.
+/// Folder picker, hidden-folder toggle, minimum age and excluded folders.
 struct ScanLocationPanel: View {
     @EnvironmentObject var state: AppState
     @AppStorage(AppState.minAgeDaysKey) private var minAgeDays: Int = 0
@@ -122,13 +122,26 @@ struct ScanLocationPanel: View {
             .font(.system(size: 11))
             .controlSize(.small)
 
-            if state.phase == .results, minAgeDays != state.minAgeDays {
-                Text("Rescan to apply the new minimum age")
+            ExcludedFoldersRow()
+
+            if let rescanHint {
+                Text(rescanHint)
                     .font(.system(size: 10))
                     .foregroundColor(.orange)
             }
         }
         .disabled(state.isBusy)
+    }
+
+    private var rescanHint: String? {
+        guard state.phase == .results else { return nil }
+        let ageChanged = minAgeDays != state.minAgeDays
+        switch (ageChanged, state.exclusionsNeedRescan) {
+        case (true, true): return "Rescan to apply the new settings"
+        case (true, false): return "Rescan to apply the new minimum age"
+        case (false, true): return "Rescan to include the folder again"
+        case (false, false): return nil
+        }
     }
 
     private func browse() {
@@ -142,6 +155,123 @@ struct ScanLocationPanel: View {
         if panel.runModal() == .OK, let url = panel.url {
             state.setScanRoot(url)
         }
+    }
+}
+
+/// Shows how many folders are excluded and opens the list.
+struct ExcludedFoldersRow: View {
+    @EnvironmentObject var state: AppState
+    @State private var showingList = false
+
+    private var value: String {
+        state.excludedFolders.isEmpty ? "None" : "\(state.excludedFolders.count)"
+    }
+
+    var body: some View {
+        Button(action: { showingList = true }) {
+            HStack(spacing: Theme.Spacing.xs) {
+                Text("Excluded folders")
+                    .foregroundColor(.primary)
+                Spacer(minLength: Theme.Spacing.xs)
+                Text(value)
+                    .monospacedDigit()
+                    .foregroundColor(.secondary)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundColor(.secondary)
+            }
+            .font(.system(size: 11))
+            .padding(.vertical, 3)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Choose folders that are never scanned, such as network drives")
+        .accessibilityLabel("Excluded folders, \(value)")
+        .popover(isPresented: $showingList, arrowEdge: .trailing) {
+            ExcludedFoldersList(onAdd: addFolders)
+                .environmentObject(state)
+        }
+    }
+
+    private func addFolders() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        panel.directoryURL = state.scanRoot
+        panel.message = "Choose folders to leave out of every scan"
+        panel.prompt = "Exclude"
+
+        if panel.runModal() == .OK {
+            state.excludeFolders(panel.urls)
+        }
+        // The panel can dismiss the popover; bring it back to show the result.
+        showingList = true
+    }
+}
+
+/// Popover contents: the excluded folders with a remove button each.
+struct ExcludedFoldersList: View {
+    @EnvironmentObject var state: AppState
+    let onAdd: () -> Void
+
+    private static let rowHeight: CGFloat = 28
+    private static let maxVisibleRows = 6
+
+    var body: some View {
+        let paths = state.excludedFolders.paths
+        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Excluded folders")
+                    .font(.headline)
+                Text("Prune skips these folders and everything inside them.")
+                    .font(.callout)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if !paths.isEmpty {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(paths, id: \.self) { path in
+                            row(path)
+                        }
+                    }
+                }
+                .frame(height: CGFloat(min(paths.count, Self.maxVisibleRows)) * Self.rowHeight)
+            }
+
+            Button(action: onAdd) {
+                Label("Add Folder...", systemImage: "plus")
+            }
+        }
+        .padding(Theme.Spacing.l)
+        .frame(width: 340, alignment: .leading)
+    }
+
+    private func row(_ path: String) -> some View {
+        let name = Formatter.shortenPath(path)
+        return HStack(spacing: Theme.Spacing.s) {
+            Image(systemName: "folder")
+                .foregroundColor(.secondary)
+                .accessibilityHidden(true)
+            Text(name)
+                .font(.system(size: 12, design: .monospaced))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help(path)
+            Spacer(minLength: Theme.Spacing.xs)
+            Button(action: { state.includeFolder(path) }) {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundColor(.secondary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Stop excluding this folder")
+            .accessibilityLabel("Stop excluding \(name)")
+        }
+        .frame(height: Self.rowHeight)
     }
 }
 

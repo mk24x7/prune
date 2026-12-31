@@ -211,3 +211,42 @@ test('--log-dir overrides PRUNE_LOG_DIR', async () => {
   assert.equal(lines.length, 2);
   assert.equal(await exists(logDir), false);
 });
+
+const jsonPaths = (r) => JSON.parse(r.stdout).entries.map((e) => path.relative(home, e.path)).sort();
+
+test('--exclude leaves out folders, their contents and system caches inside them', async () => {
+  const base = ['--json', '--dry-run', '--categories', 'node,rust,xcode-derived', home];
+  assert.equal(jsonPaths(await run(base)).length, 4);
+
+  const r = await run([...base, '--exclude', path.join(home, 'code/app'), '--exclude', path.join(home, 'Library')]);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(jsonPaths(r), ['code/rs/target', 'code/small/node_modules']);
+});
+
+test('--exclude protects an artifact that contains the excluded folder', async () => {
+  const r = await run(['--json', '--dry-run', '--categories', 'node', home, '--exclude', path.join(home, 'code/app/node_modules/pkg')]);
+  assert.deepEqual(jsonPaths(r), ['code/small/node_modules']);
+});
+
+test('--exclude matches when the scan root is reached through a symlink', async () => {
+  const link = path.join(home, 'link');
+  await fs.symlink('code', link);
+  const r = await run(['--json', '--dry-run', '--categories', 'node', link, '--exclude', path.join(home, 'code/app')]);
+  assert.deepEqual(jsonPaths(r), ['link/small/node_modules']);
+});
+
+test('--exclude is respected by a deleting run', async () => {
+  const r = await run(['--yes', '--permanent', '--categories', 'node', home, '--exclude', path.join(home, 'code/app')]);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(await exists(path.join(home, 'code/app/node_modules')), true);
+  assert.equal(await exists(path.join(home, 'code/small/node_modules')), false);
+});
+
+test('--exclude rejects missing folders and folders that cover the scan root', async () => {
+  const missing = await run(['--dry-run', '--categories', 'node', home, '--exclude', path.join(home, 'nope')]);
+  assert.equal(missing.code, 2);
+  assert.match(missing.stderr, /nope is not an existing directory/);
+  const covered = await run(['--dry-run', '--categories', 'node', path.join(home, 'code'), '--exclude', home]);
+  assert.equal(covered.code, 2);
+  assert.match(covered.stderr, /nothing to scan/);
+});

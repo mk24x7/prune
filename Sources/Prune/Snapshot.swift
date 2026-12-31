@@ -10,7 +10,7 @@ import PruneCore
 /// It scans PRUNE_SNAPSHOT_ROOT (default ~/Demo) for project artifacts only,
 /// so no real cache paths from the machine appear, then renders the sidebar
 /// and detail views offscreen at 2x into landing.png and results.png and quits.
-/// It never deletes anything and never changes the saved type selection.
+/// It never deletes anything and never changes the saved settings.
 enum Snapshot {
     static let size = NSSize(width: 1040, height: 680)
     static let scale: CGFloat = 2
@@ -33,7 +33,8 @@ enum Snapshot {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         NSApp.appearance = NSAppearance(named: .darkAqua)
 
-        state.persistsCategories = false
+        state.persistsSettings = false
+        state.clearExcludedFolders()
         state.selectedCategories = Set(state.definitions.projectTypes.map(\.id))
         state.includeHidden = false
         state.setScanRoot(root)

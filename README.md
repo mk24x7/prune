@@ -184,6 +184,8 @@ Prune deletes things for a living, so it is built to be boring about it.
   real figure next to the estimate.
 - **Minimum age filter** so anything you touched in the last 7, 30, 90 or 180 days is
   left alone.
+- **Excluded folders** are never opened, so a mounted network drive or an archive can be
+  left out of every scan. Set them in the sidebar, or with `--exclude` in the CLI.
 - **No network, no analytics, no background process.** It runs when you open it.
 
 ## Compared with
@@ -211,6 +213,8 @@ Selection:
   --all                   Every type, including ones that are not regenerable
   --list-categories       Show all type ids and exit
   --include-hidden        Also descend into hidden directories
+  --exclude <path>        Never scan or clean this folder or anything inside it
+                          (repeat the flag for more than one)
   --max-depth <n>         Maximum directory depth below path
   --min-age <days>        Only items not modified in the last <days> days
   --min-size <n[KB|MB|GB]> Only items at least this large

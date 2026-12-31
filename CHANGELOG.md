@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Excluded folders: choose folders in the sidebar that Prune never opens, together with everything inside them. Useful for network drives mounted under the scan location. The list is saved between launches.
+- CLI flag `--exclude <path>`, repeatable, with the same behaviour for a single run.
+
 ## [4.0.0] - 2026-09-26
 
 ### Added

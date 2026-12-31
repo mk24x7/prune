@@ -120,6 +120,7 @@ struct ContentView: View {
               let window = event.window,
               window.attachedSheet == nil,
               window.sheetParent == nil,
+              window.parent == nil, // a popover, such as the excluded folders list
               !(window.firstResponder is NSText)
         else { return false }
 

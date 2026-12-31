@@ -16,6 +16,8 @@ final class AppState: ObservableObject {
     @Published var selectedCategories: Set<String> {
         didSet { persistCategories() }
     }
+    /// Folders that are never scanned; persisted like the type selection.
+    @Published private(set) var excludedFolders: ExcludedFolders
     @Published var rootError: String?
 
     // Scanning
@@ -33,6 +35,9 @@ final class AppState: ObservableObject {
     @Published var searchText: String = ""
     /// Types that were enabled when the current results were scanned.
     @Published var scannedCategories: Set<String> = []
+    /// Folders missing from the current results: the exclusions the scan used
+    /// plus any added since.
+    @Published private(set) var scannedExclusions = ExcludedFolders()
     /// Set to ask the results screen to show the deletion confirmation.
     @Published var pendingDeleteMode: DeleteMode?
     @Published var deniedCount: Int = 0
@@ -60,6 +65,7 @@ final class AppState: ObservableObject {
     nonisolated static let sizingConcurrency = 6
 
     static let minAgeDaysKey = "minAgeDays"
+    static let excludedFoldersKey = "excludedFolders"
     static let selectedCategoriesKey = "selectedCategories"
     /// Every type id known when the selection was last saved, so types added in
     /// a later version start with their default instead of appearing disabled.
@@ -68,6 +74,8 @@ final class AppState: ObservableObject {
     init(definitions: Definitions) {
         self.definitions = definitions
         self.selectedCategories = Self.restoreCategories(definitions: definitions)
+        self.excludedFolders = ExcludedFolders(
+            UserDefaults.standard.stringArray(forKey: Self.excludedFoldersKey) ?? [])
     }
 
     private static func restoreCategories(definitions: Definitions) -> Set<String> {
@@ -81,14 +89,46 @@ final class AppState: ObservableObject {
         return Set(saved).intersection(current).union(added)
     }
 
-    /// False in snapshot mode so a demo selection never overwrites the user's.
-    var persistsCategories = true
+    /// False in snapshot mode so demo settings never overwrite the user's.
+    var persistsSettings = true
 
     private func persistCategories() {
-        guard persistsCategories else { return }
+        guard persistsSettings else { return }
         let defaults = UserDefaults.standard
         defaults.set(selectedCategories.sorted(), forKey: Self.selectedCategoriesKey)
         defaults.set(definitions.types.map(\.id), forKey: Self.knownCategoriesKey)
+    }
+
+    func excludeFolders(_ urls: [URL]) {
+        excludedFolders.add(urls.map(\.path))
+        persistExcludedFolders()
+        // Take effect at once, so results already on screen cannot be deleted
+        // from a folder the user has just excluded.
+        if phase == .results {
+            scannedExclusions.add(excludedFolders.paths)
+            entries.removeAll { excludedFolders.protects($0.url.path) }
+            selectedPaths.formIntersection(entries.map(\.url))
+        }
+    }
+
+    func includeFolder(_ path: String) {
+        excludedFolders.remove(path)
+        persistExcludedFolders()
+    }
+
+    func clearExcludedFolders() {
+        excludedFolders = ExcludedFolders()
+        persistExcludedFolders()
+    }
+
+    private func persistExcludedFolders() {
+        guard persistsSettings else { return }
+        UserDefaults.standard.set(excludedFolders.paths, forKey: Self.excludedFoldersKey)
+    }
+
+    /// True when a folder left out of the current results is no longer excluded.
+    var exclusionsNeedRescan: Bool {
+        phase == .results && scannedExclusions.paths.contains { !excludedFolders.covers($0) }
     }
 
     var isBusy: Bool { phase == .scanning || phase == .deleting }
@@ -217,8 +257,14 @@ final class AppState: ObservableObject {
             phase = .idle
             return
         }
+        if excludedFolders.covers(scanRoot.path) {
+            rootError = "\(scanRootDisplay) is in your excluded folders. Remove it from the list or choose another folder to scan."
+            phase = .idle
+            return
+        }
 
         phase = .scanning
+        scannedExclusions = excludedFolders
         scannedCategories = selectedCategories
         pendingDeleteMode = nil
         // A rescan from the summary starts from a clean deletion state.
@@ -241,6 +287,7 @@ final class AppState: ObservableObject {
         let root = scanRoot
         let includeHidden = self.includeHidden
         let selected = selectedCategories
+        let excluded = excludedFolders
         let home = FileManager.default.homeDirectoryForCurrentUser
         let env = ProcessInfo.processInfo.environment
 
@@ -263,7 +310,7 @@ final class AppState: ObservableObject {
                     rules: definitions.scan,
                     includeHidden: includeHidden,
                     home: home,
-                    extraSkipPaths: systemPaths,
+                    extraSkipPaths: systemPaths.union(excluded.urls),
                     onProgress: { dir in
                         let short = Formatter.shortenPath(dir)
                         Task { @MainActor [weak self] in self?.scanProgress = short }
@@ -280,7 +327,11 @@ final class AppState: ObservableObject {
             found.append(contentsOf: scanner.checkSystemArtifacts(
                 types: otherTypes, definitions: definitions, env: env, home: home))
             var seen = Set<URL>()
-            found = found.filter { seen.insert($0.url.standardizedFileURL).inserted }
+            // The walk never enters excluded folders; this also drops system
+            // caches inside them and artifacts that contain one.
+            found = found.filter {
+                !excluded.protects($0.url.path) && seen.insert($0.url.standardizedFileURL).inserted
+            }
             let total = found.count
             let deniedCount = denied.deniedCount
             let deniedDirectories = denied.deniedDirectories

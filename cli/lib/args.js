@@ -19,6 +19,7 @@ const OPTIONS = {
   'list-categories': { type: 'boolean' },
   'dry-run': { type: 'boolean' },
   'include-hidden': { type: 'boolean' },
+  exclude: { type: 'string', multiple: true },
   yes: { type: 'boolean', short: 'y' },
   'non-interactive': { type: 'boolean' },
   json: { type: 'boolean' },
@@ -55,6 +56,8 @@ Selection:
   --all                   Every type, including ones that are not regenerable
   --list-categories       Show all type ids and exit
   --include-hidden        Also descend into hidden directories
+  --exclude <path>        Never scan or clean this folder or anything inside it
+                          (repeat the flag for more than one)
   --max-depth <n>         Maximum directory depth below path (default from definitions)
   --min-age <days>        Only items not modified in the last <days> days
   --min-size <n[KB|MB|GB]> Only items at least this large
@@ -109,6 +112,7 @@ export function parseCli(argv, { knownIds } = {}) {
     categories: null,
     dryRun: Boolean(v['dry-run']),
     includeHidden: Boolean(v['include-hidden']),
+    exclude: v.exclude ?? [],
     yes: Boolean(v.yes || v['non-interactive']),
     json: Boolean(v.json),
     permanent: Boolean(v.permanent),
@@ -152,6 +156,7 @@ export function parseCli(argv, { knownIds } = {}) {
     }
     opts.maxDepth = Number(v['max-depth']);
   }
+  if (opts.exclude.some((p) => p.trim() === '')) throw new UsageError('--exclude needs a path');
   if (opts.logDir !== undefined && opts.logDir.trim() === '') throw new UsageError('--log-dir needs a path');
   return opts;
 }

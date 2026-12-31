@@ -170,6 +170,9 @@ struct ResultsHeader: View {
             text += ", older than \(state.minAgeDays) days"
             if hidden > 0 { text += " (\(hidden) newer hidden)" }
         }
+        if !state.scannedExclusions.isEmpty {
+            text += ", \(state.scannedExclusions.count.counted("folder")) excluded"
+        }
         let unknown = state.visibleEntries.filter(\.sizeUnknown).count
         if unknown > 0 {
             text += ", \(unknown) with unknown size"

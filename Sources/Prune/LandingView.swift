@@ -67,6 +67,9 @@ struct LandingView: View {
         var extras: [String] = []
         if state.includeHidden { extras.append("hidden folders included") }
         if minAgeDays > 0 { extras.append("older than \(minAgeDays) days") }
+        if !state.excludedFolders.isEmpty {
+            extras.append("\(state.excludedFolders.count.counted("folder")) excluded")
+        }
         if !extras.isEmpty { text += "\n" + extras.joined(separator: ", ") }
         return text
     }

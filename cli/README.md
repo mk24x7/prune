@@ -34,6 +34,7 @@ prune [path] [options]
 | `--list-categories` | Show all type ids and exit |
 | `--dry-run` | List only; never prompts, never deletes |
 | `--include-hidden` | Also descend into hidden directories |
+| `--exclude <path>` | Never scan or clean this folder or anything inside it (repeatable) |
 | `--max-depth <n>` | Maximum directory depth below `path` |
 | `--min-age <days>` | Only items not modified in the last `<days>` days |
 | `--min-size <n[KB\|MB\|GB]>` | Only items at least this large |

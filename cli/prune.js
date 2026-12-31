@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { loadDefinitions } from './lib/definitions.js';
 import { parseCli, UsageError, HELP } from './lib/args.js';
 import { createStyle, colorEnabled } from './lib/style.js';
+import { isProtected, resolveExcluded } from './lib/exclude.js';
 import { createSpinner } from './lib/spinner.js';
 import { scanForArtifacts, checkSystemArtifacts, DENIED_CAP } from './lib/scanner.js';
 import { calculateSizes } from './lib/sizer.js';
@@ -94,6 +95,17 @@ async function main(argv) {
     err(`prune: ${scanRoot} is not an existing directory (${e.code ?? e.message})`);
     return EXIT.usage;
   }
+  let excluded;
+  try {
+    excluded = await resolveExcluded(opts.exclude, scanRoot);
+  } catch (e) {
+    err(`prune: --exclude ${e.path ?? ''} is not an existing directory (${e.code ?? e.message})`);
+    return EXIT.usage;
+  }
+  if (excluded.coversRoot) {
+    err(`prune: ${scanRoot} is inside an --exclude folder, so there is nothing to scan`);
+    return EXIT.usage;
+  }
 
   out('');
   out(`${style.bold('prune')} ${style.dim(`v${pkg.version}`)} - find and remove regenerable developer artifacts`);
@@ -144,7 +156,7 @@ async function main(argv) {
     scan: defs.scan,
     includeHidden: opts.includeHidden,
     home,
-    extraSkipPaths: defs.systemTypes.map((t) => defs.resolveSystemPath(t)),
+    extraSkipPaths: [...defs.systemTypes.map((t) => defs.resolveSystemPath(t)), ...excluded.paths],
     maxDepth: opts.maxDepth ?? defs.scan.maxDepth,
     signal: abort.signal,
     onProgress: (dir) => {
@@ -157,7 +169,9 @@ async function main(argv) {
   });
   spinner.update('Checking system cache locations ...');
   const fixed = await checkSystemArtifacts(fixedTypes, defs);
-  const found = [...scan.found, ...fixed.found];
+  // The walk never enters excluded folders; this also drops system caches
+  // inside them and artifacts that contain one.
+  const found = [...scan.found, ...fixed.found].filter((f) => !isProtected(f.path, excluded.paths));
   const deniedCount = scan.deniedCount + fixed.deniedDirectories.length;
   const deniedPaths = [...scan.deniedDirectories, ...fixed.deniedDirectories].slice(0, DENIED_CAP);
 

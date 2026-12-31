@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-31
+
 ### Added
 
 - Excluded folders: choose folders in the sidebar that Prune never opens, together with everything inside them. Useful for network drives mounted under the scan location. The list is saved between launches.
@@ -68,7 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Note: the `v2.0.0` tag points to a commit from before the repository history was rewritten, so it is not an ancestor of `main`.
 
-[Unreleased]: https://github.com/mk24x7/prune/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/mk24x7/prune/compare/v4.1.0...HEAD
+[4.1.0]: https://github.com/mk24x7/prune/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/mk24x7/prune/compare/v3.1.0...v4.0.0
 [3.1.0]: https://github.com/mk24x7/prune/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/mk24x7/prune/compare/v2.0.0...v3.0.0

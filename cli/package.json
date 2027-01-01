@@ -50,6 +50,6 @@
   },
   "dependencies": {
     "@inquirer/checkbox": "^5.2.5",
-    "@inquirer/confirm": "^6.3.2"
+    "@inquirer/confirm": "^8.0.3"
   }
 }

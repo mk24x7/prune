@@ -49,7 +49,7 @@
     "postpack": "rm -f ./LICENSE ./artifacts.json"
   },
   "dependencies": {
-    "@inquirer/checkbox": "^5.2.5",
+    "@inquirer/checkbox": "^7.1.0",
     "@inquirer/confirm": "^6.3.2"
   }
 }
